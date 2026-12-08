@@ -1,0 +1,4 @@
+# Store every file exactly as-is in the repository.
+# This report is a data artifact: the published dashboard.html must be
+# byte-identical to the locally verified file, so no EOL normalisation.
+* -text

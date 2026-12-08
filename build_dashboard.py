@@ -208,6 +208,9 @@ blob = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
 assert "</script" not in blob.lower()
 html = tpl.replace("__PAYLOAD__", blob)
 open(OUT, "w", encoding="utf-8").write(html)
+# GitHub Pages serves index.html as the directory index; emit both so the bare
+# repo URL works without a redirect hop and the descriptive name survives.
+open("index.html", "w", encoding="utf-8").write(html)
 
 print(f"built {OUT}: {os.path.getsize(OUT):,} bytes")
 

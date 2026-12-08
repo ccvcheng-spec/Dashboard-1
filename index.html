@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>銷售數據分析儀表板</title>
+<style>
+:root{
+  --bg:#f1f3f7; --card:#ffffff; --text:#131720; --muted:#5b6472; --line:#dfe3ea;
+  --accent:#3b5bdb; --accent-2:#0ca678; --accent-3:#e8590c; --danger:#d6336c;
+  --up:#0ca678; --down:#e03131; --grid:#e9ecf2; --shadow:0 1px 2px rgba(16,24,40,.05),0 6px 18px rgba(16,24,40,.06);
+}
+[data-theme="dark"]{
+  --bg:#0d1017; --card:#161a22; --text:#e7eaf0; --muted:#98a2b3; --line:#262c38;
+  --accent:#7c93ff; --accent-2:#2fd3a0; --accent-3:#ff9840; --danger:#ff7aa2;
+  --up:#2fd3a0; --down:#ff6b6b; --grid:#212734; --shadow:0 1px 2px rgba(0,0,0,.5),0 8px 24px rgba(0,0,0,.4);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--text);
+  font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft JhengHei","PingFang TC","Noto Sans TC",Roboto,"Helvetica Neue",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1240px;margin:0 auto;padding:26px 20px 70px}
+h1,h2,h3{margin:0;letter-spacing:-.01em;line-height:1.3}
+
+/* ---------- header ---------- */
+header.top{
+  background:var(--card);border:1px solid var(--line);border-radius:16px;
+  padding:22px 24px;box-shadow:var(--shadow);margin-bottom:18px;
+}
+.toprow{display:flex;gap:14px;align-items:flex-start}
+h1{font-size:25px;flex:1}
+.sub{color:var(--muted);font-size:13.5px;margin-top:6px}
+.tools{display:flex;gap:8px;flex:0 0 auto}
+.iconbtn{
+  width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:transparent;
+  color:var(--text);font-size:16px;cursor:pointer;display:grid;place-items:center;transition:.15s;
+}
+.iconbtn:hover{border-color:var(--accent);background:rgba(59,91,219,.08)}
+.metagrid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px;margin-top:18px;
+  padding-top:16px;border-top:1px solid var(--line);
+}
+.meta{font-size:13px}
+.meta .k{color:var(--muted);display:block;margin-bottom:2px;font-size:12px;letter-spacing:.02em}
+.meta .v{font-weight:600}
+
+/* ---------- KPI ---------- */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(196px,1fr));gap:14px;margin-bottom:18px}
+.kpi{
+  background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow);
+  position:relative;overflow:hidden;
+}
+.kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent)}
+.kpi.g::before{background:var(--accent-2)}
+.kpi.o::before{background:var(--accent-3)}
+.kpi.r::before{background:var(--danger)}
+.kpi .lab{font-size:12.5px;color:var(--muted);letter-spacing:.02em}
+.kpi .val{font-size:24px;font-weight:700;margin-top:6px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.kpi .hint{font-size:12px;color:var(--muted);margin-top:5px}
+.delta{font-weight:700}
+.delta.up{color:var(--up)} .delta.down{color:var(--down)}
+
+/* ---------- panel ---------- */
+section.panel{
+  background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px;box-shadow:var(--shadow);
+  margin-bottom:18px;
+}
+section.panel > h2{font-size:17px;margin-bottom:4px}
+.panelnote{color:var(--muted);font-size:12.5px;margin-bottom:16px}
+
+/* ---------- filters ---------- */
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end}
+label.f{display:block}
+label.f span{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+select,input[type=search],input[type=text]{
+  width:100%;font:inherit;font-size:14px;color:var(--text);background:var(--card);
+  border:1px solid var(--line);border-radius:10px;padding:9px 11px;outline:none;transition:.15s;
+}
+select:focus,input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,91,219,.15)}
+.btn{
+  font:inherit;font-size:14px;font-weight:600;border-radius:10px;padding:9px 16px;cursor:pointer;
+  border:1px solid var(--line);background:transparent;color:var(--text);transition:.15s;white-space:nowrap;
+}
+.btn:hover{border-color:var(--accent);background:rgba(59,91,219,.08)}
+.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn.primary:hover{filter:brightness(1.08)}
+.filterstate{
+  grid-column:1/-1;font-size:13px;color:var(--muted);display:flex;gap:10px;align-items:center;flex-wrap:wrap;
+  padding-top:4px;
+}
+.chip{
+  display:inline-flex;align-items:center;gap:6px;background:rgba(59,91,219,.1);color:var(--accent);
+  border-radius:999px;padding:3px 11px;font-size:12.5px;font-weight:600;
+}
+
+/* ---------- charts ---------- */
+.chartgrid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media (max-width:940px){.chartgrid{grid-template-columns:1fr}}
+.chartbox{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;box-shadow:var(--shadow)}
+.chartbox.wide{grid-column:1/-1}
+.chartbox h3{font-size:15px;margin-bottom:3px}
+.chartbox .cnote{font-size:12px;color:var(--muted);margin-bottom:10px}
+svg.chart{display:block;width:100%;height:auto;overflow:visible}
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;font-size:12.5px;color:var(--muted)}
+.legend .item{display:flex;align-items:center;gap:6px}
+.legend .sw{width:11px;height:11px;border-radius:3px;display:inline-block}
+.legend .sw.line{height:3px;width:18px;border-radius:2px}
+.tip{
+  position:fixed;pointer-events:none;z-index:999;background:var(--card);color:var(--text);
+  border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:12.5px;box-shadow:var(--shadow);
+  opacity:0;transition:opacity .1s;max-width:280px;line-height:1.5;
+}
+.tip .t{font-weight:700;margin-bottom:4px}
+.tip .row{display:flex;justify-content:space-between;gap:14px}
+.tip .row b{font-variant-numeric:tabular-nums}
+.hit{cursor:pointer}
+.hit:hover{opacity:.82}
+text{font-family:inherit}
+.axl{font-size:11px;fill:var(--muted)}
+.gridline{stroke:var(--grid);stroke-width:1}
+
+/* heatmap */
+.hm table{border-collapse:separate;border-spacing:3px;font-size:12.5px;width:100%}
+.hm th{font-weight:600;color:var(--muted);font-size:11.5px;padding:4px;text-align:center}
+.hm th.rh{text-align:right;padding-right:8px}
+.hm td{text-align:center;padding:9px 4px;border-radius:7px;font-variant-numeric:tabular-nums;font-weight:600}
+.hm td.zero{color:var(--muted);font-weight:400}
+
+/* ---------- insights ---------- */
+.insights{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media (max-width:940px){.insights{grid-template-columns:1fr}}
+.ins{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;box-shadow:var(--shadow)}
+.ins h3{font-size:15px;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.ins ul{margin:0;padding-left:20px}
+.ins li{margin-bottom:9px;font-size:14px}
+.ins li b{font-variant-numeric:tabular-nums}
+.tag{font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px;letter-spacing:.03em}
+.tag.risk{background:rgba(214,51,108,.13);color:var(--danger)}
+.tag.ins{background:rgba(12,166,120,.13);color:var(--accent-2)}
+.tag.act{background:rgba(232,89,12,.13);color:var(--accent-3)}
+
+/* ---------- table ---------- */
+table.data{width:100%;border-collapse:collapse;font-size:13px}
+table.data th,table.data td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+table.data th{
+  font-size:12px;color:var(--muted);cursor:pointer;user-select:none;position:sticky;top:0;
+  background:var(--card);z-index:2;border-bottom:2px solid var(--line);
+}
+table.data th .ar{font-size:10px;opacity:.45;margin-left:4px}
+table.data th.on .ar{opacity:1;color:var(--accent)}
+table.data td.num,table.data th.num{text-align:right;font-variant-numeric:tabular-nums}
+table.data tbody tr:hover{background:rgba(59,91,219,.05)}
+table.data tbody tr.zero{background:rgba(214,51,108,.06)}
+.tblwrap{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:12px}
+.tblbar{display:flex;gap:12px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.tblbar input{max-width:300px}
+.tblmeta{font-size:12.5px;color:var(--muted)}
+.derived{color:var(--accent-3);font-weight:600}
+
+/* ---------- notes ---------- */
+.notes{font-size:13.5px}
+.notes ol{margin:0;padding-left:22px}
+.notes li{margin-bottom:10px}
+.notes code{background:rgba(125,135,155,.14);padding:1px 6px;border-radius:5px;font-size:12.5px}
+.gap{color:var(--danger);font-weight:600}
+footer{color:var(--muted);font-size:12px;text-align:center;margin-top:22px;line-height:1.8}
+.vh{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+/* ---------- print ---------- */
+@media print{
+  :root{--bg:#fff;--card:#fff;--shadow:none}
+  body{font-size:11px}
+  .wrap{max-width:none;padding:0}
+  .tools,.filters,.tblbar{display:none!important}
+  section.panel,.chartbox,.ins,.kpi,header.top{box-shadow:none;border:1px solid #ccc;break-inside:avoid}
+  .chartgrid,.insights{display:block}
+  .chartbox,.ins{margin-bottom:12px}
+  .tblwrap{max-height:none;overflow:visible}
+  table.data{font-size:9.5px}
+  table.data th{position:static}
+  .kpis{grid-template-columns:repeat(4,1fr)}
+  @page{size:A4 landscape;margin:11mm}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="toprow">
+      <div style="flex:1">
+        <h1>銷售數據分析儀表板</h1>
+        <div class="sub">依來源試算表 <b>SalesData</b> 工作表之銷售明細彙整。本儀表板僅呈現來源檔案既有資料，未虛構任何數據、指標或結論。</div>
+      </div>
+      <div class="tools">
+        <button class="iconbtn" id="themeBtn" title="切換淺色／深色主題" aria-label="切換淺色或深色主題">🌙</button>
+        <button class="iconbtn" id="printBtn" title="列印或匯出 PDF" aria-label="列印或匯出 PDF">🖨</button>
+      </div>
+    </div>
+    <div class="metagrid" id="metaGrid"></div>
+  </header>
+
+  <div class="kpis" id="kpis"></div>
+
+  <section class="panel">
+    <h2>篩選條件</h2>
+    <div class="panelnote">調整下列條件後，所有指標、圖表與明細表即時同步更新。</div>
+    <div class="filters">
+      <label class="f"><span>年度</span><select id="fYear"></select></label>
+      <label class="f"><span>目的地</span><select id="fDest"></select></label>
+      <label class="f"><span>產品</span><select id="fProd"></select></label>
+      <label class="f"><span>客戶關鍵字</span><input type="search" id="fCus" placeholder="輸入客戶名稱後自動篩選" autocomplete="off"></label>
+      <div><button class="btn primary" id="resetBtn" style="width:100%">重設全部條件</button></div>
+      <div class="filterstate" id="filterState"></div>
+    </div>
+  </section>
+
+  <div class="chartgrid">
+    <div class="chartbox wide">
+      <h3>逐月銷售額與毛利趨勢</h3>
+      <div class="cnote" id="trendNote"></div>
+      <svg class="chart" id="trendChart" viewBox="0 0 1120 360" role="img"></svg>
+      <div class="legend">
+        <span class="item"><span class="sw" style="background:var(--accent)"></span>銷售額（SA1 合計）</span>
+        <span class="item"><span class="sw" style="background:var(--accent-2)"></span>毛利（推算值）</span>
+      </div>
+    </div>
+
+    <div class="chartbox">
+      <h3>產品銷售額與毛利</h3>
+      <div class="cnote">依產品編號比較銷售額與推算毛利。</div>
+      <svg class="chart" id="prodChart" viewBox="0 0 560 340" role="img"></svg>
+      <div class="legend">
+        <span class="item"><span class="sw" style="background:var(--accent)"></span>銷售額</span>
+        <span class="item"><span class="sw" style="background:var(--accent-2)"></span>毛利</span>
+      </div>
+    </div>
+
+    <div class="chartbox">
+      <h3>目的地銷售額佔比</h3>
+      <div class="cnote">依目的地代碼（DEST）彙總。</div>
+      <svg class="chart" id="destChart" viewBox="0 0 560 340" role="img"></svg>
+      <div class="legend" id="destLegend"></div>
+    </div>
+
+    <div class="chartbox">
+      <h3>年度銷售額、毛利與毛利率</h3>
+      <div class="cnote">柱狀為金額，標籤為該年度毛利率。</div>
+      <svg class="chart" id="yearChart" viewBox="0 0 560 340" role="img"></svg>
+      <div class="legend">
+        <span class="item"><span class="sw" style="background:var(--accent)"></span>銷售額</span>
+        <span class="item"><span class="sw" style="background:var(--accent-3)"></span>毛利</span>
+      </div>
+    </div>
+
+    <div class="chartbox">
+      <h3>產品 × 目的地 銷售額熱力圖</h3>
+      <div class="cnote">顏色越深代表銷售額越高；「—」代表該產品與目的地組合於來源資料中無紀錄。</div>
+      <div class="hm" id="heatmap"></div>
+    </div>
+  </div>
+
+  <section class="panel" style="margin-top:18px">
+    <h2>洞察、風險與建議行動</h2>
+    <div class="panelnote">以下均依據來源資料計算得出；凡來源未提供者，另於文末「資料限制」中註明。</div>
+    <div class="insights" id="insights"></div>
+  </section>
+
+  <section class="panel">
+    <h2>明細資料表</h2>
+    <div class="panelnote" id="tblNote"></div>
+    <div class="tblbar">
+      <input type="search" id="tSearch" placeholder="搜尋發票號、客戶、產品或目的地…" autocomplete="off">
+      <span class="tblmeta" id="tMeta"></span>
+    </div>
+    <div class="tblwrap">
+      <table class="data" id="dataTable">
+        <thead><tr id="tHead"></tr></thead>
+        <tbody id="tBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>資料來源與限制</h2>
+    <div class="notes">
+      <ol id="notesList"></ol>
+    </div>
+  </section>
+
+  <footer>
+    本儀表板由來源試算表 SalesData 工作表自動彙整產生 · 所有 HTML、CSS、JavaScript 及資料均內嵌於本單一檔案，無後端、無建置步驟、無外部資源。<br>
+    列印或匯出 PDF 時將自動切換為 A4 橫向並展開明細表。
+  </footer>
+</div>
+
+<div class="tip" id="tip" role="status" aria-live="polite"></div>
+
+<script id="payload" type="application/json">{"rows":[{"inv":"INV001","d1":"2019-06-27","d2":"2019-06-27","product":"PTS-11","cus":"Chris Ward","dest":"AU","unit_price":17000.0,"unit_cost":14000.0,"qty":8.0,"sa1":136000.0,"sa2":136000.0,"ym":"2019-06","year":"2019"},{"inv":"INV002","d1":"2018-06-25","d2":"2018-06-25","product":"PTS-14","cus":"Kathryn Diaz","dest":"US","unit_price":28000.0,"unit_cost":18000.0,"qty":7.0,"sa1":196000.0,"sa2":196000.0,"ym":"2018-06","year":"2018"},{"inv":"INV003","d1":"2020-07-28","d2":"2020-07-28","product":"PTS-14","cus":"Anna Cooper","dest":"UK","unit_price":25000.0,"unit_cost":18000.0,"qty":12.0,"sa1":300000.0,"sa2":300000.0,"ym":"2020-07","year":"2020"},{"inv":"INV004","d1":"2020-04-30","d2":"2020-04-30","product":"PTS-14","cus":"Russell Lopez","dest":"US","unit_price":32000.0,"unit_cost":18000.0,"qty":9.0,"sa1":288000.0,"sa2":288000.0,"ym":"2020-04","year":"2020"},{"inv":"INV005","d1":"2020-08-05","d2":"2020-08-05","product":"PTS-15","cus":"Mary Thompson","dest":"HK","unit_price":9000.0,"unit_cost":7000.0,"qty":5.0,"sa1":45000.0,"sa2":45000.0,"ym":"2020-08","year":"2020"},{"inv":"INV006","d1":"2018-09-16","d2":"2018-09-16","product":"PTS-13","cus":"Joyce Smith","dest":"AU","unit_price":23000.0,"unit_cost":13000.0,"qty":6.0,"sa1":138000.0,"sa2":138000.0,"ym":"2018-09","year":"2018"},{"inv":"INV007","d1":"2018-06-01","d2":"2018-06-01","product":"PTS-14","cus":"Janice Martin","dest":"AU","unit_price":20000.0,"unit_cost":18000.0,"qty":10.0,"sa1":200000.0,"sa2":200000.0,"ym":"2018-06","year":"2018"},{"inv":"INV008","d1":"2020-11-25","d2":"2020-11-25","product":"PTS-11","cus":"Paul Harris","dest":"HK","unit_price":7000.0,"unit_cost":4000.0,"qty":8.0,"sa1":56000.0,"sa2":56000.0,"ym":"2020-11","year":"2020"},{"inv":"INV009","d1":"2020-11-05","d2":"2020-11-05","product":"PTS-10","cus":"Irene Hughes","dest":"US","unit_price":23000.0,"unit_cost":14000.0,"qty":7.0,"sa1":161000.0,"sa2":161000.0,"ym":"2020-11","year":"2020"},{"inv":"INV010","d1":"2019-09-27","d2":"2019-09-27","product":"PTS-13","cus":"Stephanie Ed","dest":"AU","unit_price":22000.0,"unit_cost":13000.0,"qty":8.0,"sa1":176000.0,"sa2":176000.0,"ym":"2019-09","year":"2019"},{"inv":"INV011","d1":"2020-02-04","d2":"2020-02-04","product":"PTS-12","cus":"Evelyn Jenkins","dest":"AU","unit_price":4000.0,"unit_cost":3000.0,"qty":8.0,"sa1":32000.0,"sa2":32000.0,"ym":"2020-02","year":"2020"},{"inv":"INV012","d1":"2018-08-17","d2":"2018-08-17","product":"PTS-14","cus":"Teresa Clark","dest":"UK","unit_price":22000.0,"unit_cost":18000.0,"qty":5.0,"sa1":110000.0,"sa2":110000.0,"ym":"2018-08","year":"2018"},{"inv":"INV013","d1":"2019-01-27","d2":"2019-01-27","product":"PTS-11","cus":"Jessica Johnson","dest":"US","unit_price":4000.0,"unit_cost":4000.0,"qty":5.0,"sa1":20000.0,"sa2":20000.0,"ym":"2019-01","year":"2019"},{"inv":"INV014","d1":"2018-08-16","d2":"2018-08-16","product":"PTS-12","cus":"Patricia Scott","dest":"US","unit_price":6000.0,"unit_cost":3000.0,"qty":5.0,"sa1":30000.0,"sa2":30000.0,"ym":"2018-08","year":"2018"},{"inv":"INV015","d1":"2018-04-17","d2":"2018-04-17","product":"PTS-12","cus":"Lois Brooks","dest":"JP","unit_price":5000.0,"unit_cost":3000.0,"qty":8.0,"sa1":40000.0,"sa2":40000.0,"ym":"2018-04","year":"2018"},{"inv":"INV016","d1":"2020-09-03","d2":"2020-09-03","product":"PTS-11","cus":"Keith Campbell","dest":"US","unit_price":7000.0,"unit_cost":4000.0,"qty":5.0,"sa1":35000.0,"sa2":35000.0,"ym":"2020-09","year":"2020"},{"inv":"INV017","d1":"2019-05-10","d2":"2019-05-10","product":"PTS-12","cus":"Philip Wright","dest":"UK","unit_price":4000.0,"unit_cost":3000.0,"qty":7.0,"sa1":28000.0,"sa2":28000.0,"ym":"2019-05","year":"2019"},{"inv":"INV018","d1":"2018-01-13","d2":"2018-01-13","product":"PTS-10","cus":"Brandon Lee","dest":"AU","unit_price":18000.0,"unit_cost":14000.0,"qty":7.0,"sa1":126000.0,"sa2":126000.0,"ym":"2018-01","year":"2018"},{"inv":"INV019","d1":"2019-10-24","d2":"2019-10-24","product":"PTS-15","cus":"Jose Miller","dest":"AU","unit_price":11000.0,"unit_cost":7000.0,"qty":9.0,"sa1":99000.0,"sa2":99000.0,"ym":"2019-10","year":"2019"},{"inv":"INV020","d1":"2019-12-04","d2":"2019-12-04","product":"PTS-13","cus":"Gregory Simmons","dest":"AU","unit_price":23000.0,"unit_cost":13000.0,"qty":6.0,"sa1":138000.0,"sa2":138000.0,"ym":"2019-12","year":"2019"},{"inv":"INV021","d1":"2018-05-10","d2":"2018-05-10","product":"PTS-10","cus":"Stephen Stewart","dest":"US","unit_price":22000.0,"unit_cost":14000.0,"qty":9.0,"sa1":198000.0,"sa2":198000.0,"ym":"2018-05","year":"2018"},{"inv":"INV022","d1":"2020-06-03","d2":"2020-06-03","product":"PTS-13","cus":"Thomas Davis","dest":"JP","unit_price":25000.0,"unit_cost":13000.0,"qty":6.0,"sa1":150000.0,"sa2":150000.0,"ym":"2020-06","year":"2020"},{"inv":"INV023","d1":"2019-12-16","d2":"2019-12-16","product":"PTS-13","cus":"Karen Peterson","dest":"UK","unit_price":21000.0,"unit_cost":13000.0,"qty":5.0,"sa1":105000.0,"sa2":105000.0,"ym":"2019-12","year":"2019"},{"inv":"INV024","d1":"2020-07-16","d2":"2020-07-16","product":"PTS-14","cus":"Juan Torres","dest":"US","unit_price":19000.0,"unit_cost":18000.0,"qty":5.0,"sa1":95000.0,"sa2":95000.0,"ym":"2020-07","year":"2020"},{"inv":"INV025","d1":"2019-06-25","d2":"2019-06-25","product":"PTS-15","cus":"Denise King","dest":"US","unit_price":11000.0,"unit_cost":7000.0,"qty":6.0,"sa1":66000.0,"sa2":66000.0,"ym":"2019-06","year":"2019"},{"inv":"INV026","d1":"2018-01-27","d2":"2018-01-27","product":"PTS-12","cus":"Carolyn Gonzales","dest":"UK","unit_price":5000.0,"unit_cost":3000.0,"qty":6.0,"sa1":30000.0,"sa2":30000.0,"ym":"2018-01","year":"2018"},{"inv":"INV027","d1":"2019-01-20","d2":"2019-01-20","product":"PTS-12","cus":"Melissa Rogers","dest":"US","unit_price":5000.0,"unit_cost":3000.0,"qty":5.0,"sa1":25000.0,"sa2":25000.0,"ym":"2019-01","year":"2019"},{"inv":"INV028","d1":"2019-07-26","d2":"2019-07-26","product":"PTS-12","cus":"Harry Carter","dest":"AU","unit_price":5000.0,"unit_cost":3000.0,"qty":7.0,"sa1":35000.0,"sa2":35000.0,"ym":"2019-07","year":"2019"},{"inv":"INV029","d1":"2019-08-16","d2":"2019-08-16","product":"PTS-15","cus":"Ronald Phillips","dest":"JP","unit_price":9000.0,"unit_cost":7000.0,"qty":6.0,"sa1":54000.0,"sa2":54000.0,"ym":"2019-08","year":"2019"},{"inv":"INV030","d1":"2020-04-17","d2":"2020-04-17","product":"PTS-12","cus":"Gloria Murphy","dest":"US","unit_price":5000.0,"unit_cost":3000.0,"qty":7.0,"sa1":35000.0,"sa2":35000.0,"ym":"2020-04","year":"2020"},{"inv":"INV031","d1":"2018-10-12","d2":"2018-10-12","product":"PTS-15","cus":"Matthew Watson","dest":"AU","unit_price":9000.0,"unit_cost":7000.0,"qty":7.0,"sa1":63000.0,"sa2":63000.0,"ym":"2018-10","year":"2018"},{"inv":"INV032","d1":"2020-10-17","d2":"2020-10-17","product":"PTS-12","cus":"Ashley Hernandez","dest":"AU","unit_price":6000.0,"unit_cost":3000.0,"qty":8.0,"sa1":48000.0,"sa2":48000.0,"ym":"2020-10","year":"2020"},{"inv":"INV033","d1":"2018-11-30","d2":"2018-11-30","product":"PTS-13","cus":"Timothy Powell","dest":"UK","unit_price":16000.0,"unit_cost":13000.0,"qty":6.0,"sa1":96000.0,"sa2":96000.0,"ym":"2018-11","year":"2018"},{"inv":"INV034","d1":"2019-06-26","d2":"2019-06-26","product":"PTS-15","cus":"Roger Wilson","dest":"AU","unit_price":9000.0,"unit_cost":7000.0,"qty":10.0,"sa1":90000.0,"sa2":90000.0,"ym":"2019-06","year":"2019"},{"inv":"INV035","d1":"2019-07-09","d2":"2019-07-09","product":"PTS-10","cus":"Jeremy Morgan","dest":"US","unit_price":16000.0,"unit_cost":14000.0,"qty":5.0,"sa1":80000.0,"sa2":80000.0,"ym":"2019-07","year":"2019"},{"inv":"INV036","d1":"2020-01-26","d2":"2020-01-26","product":"PTS-13","cus":"Benjamin Gray","dest":"US","unit_price":23000.0,"unit_cost":13000.0,"qty":10.0,"sa1":230000.0,"sa2":230000.0,"ym":"2020-01","year":"2020"},{"inv":"INV037","d1":"2020-05-30","d2":"2020-05-30","product":"PTS-12","cus":"Louise Walker","dest":"US","unit_price":3000.0,"unit_cost":3000.0,"qty":7.0,"sa1":21000.0,"sa2":21000.0,"ym":"2020-05","year":"2020"},{"inv":"INV038","d1":"2019-10-27","d2":"2019-10-27","product":"PTS-14","cus":"Lawrence Wash","dest":"AU","unit_price":21000.0,"unit_cost":18000.0,"qty":7.0,"sa1":147000.0,"sa2":147000.0,"ym":"2019-10","year":"2019"},{"inv":"INV039","d1":"2018-10-25","d2":"2018-10-25","product":"PTS-10","cus":"Jennifer Moore","dest":"AU","unit_price":21000.0,"unit_cost":14000.0,"qty":5.0,"sa1":105000.0,"sa2":105000.0,"ym":"2018-10","year":"2018"},{"inv":"INV040","d1":"2019-10-17","d2":"2019-10-17","product":"PTS-11","cus":"Eric Ramirez","dest":"US","unit_price":8000.0,"unit_cost":4000.0,"qty":6.0,"sa1":48000.0,"sa2":48000.0,"ym":"2019-10","year":"2019"},{"inv":"INV041","d1":"2018-10-28","d2":"2018-10-28","product":"PTS-15","cus":"Margaret Wood","dest":"HK","unit_price":8000.0,"unit_cost":7000.0,"qty":6.0,"sa1":48000.0,"sa2":48000.0,"ym":"2018-10","year":"2018"},{"inv":"INV042","d1":"2018-02-02","d2":"2018-02-02","product":"PTS-11","cus":"Diana Nelson","dest":"JP","unit_price":4000.0,"unit_cost":4000.0,"qty":9.0,"sa1":36000.0,"sa2":36000.0,"ym":"2018-02","year":"2018"},{"inv":"INV043","d1":"2018-12-16","d2":"2018-12-16","product":"PTS-11","cus":"Roy Butler","dest":"UK","unit_price":5000.0,"unit_cost":4000.0,"qty":6.0,"sa1":30000.0,"sa2":30000.0,"ym":"2018-12","year":"2018"},{"inv":"INV044","d1":"2018-07-30","d2":"2018-07-30","product":"PTS-13","cus":"Ernest Lewis","dest":"AU","unit_price":18000.0,"unit_cost":13000.0,"qty":6.0,"sa1":108000.0,"sa2":108000.0,"ym":"2018-07","year":"2018"},{"inv":"INV045","d1":"2019-02-12","d2":"2019-02-12","product":"PTS-15","cus":"Michael Sanchez","dest":"AU","unit_price":11000.0,"unit_cost":7000.0,"qty":5.0,"sa1":55000.0,"sa2":55000.0,"ym":"2019-02","year":"2019"},{"inv":"INV046","d1":"2019-06-23","d2":"2019-06-23","product":"PTS-12","cus":"Catherine Collin","dest":"UK","unit_price":6000.0,"unit_cost":6000.0,"qty":6.0,"sa1":36000.0,"sa2":36000.0,"ym":"2019-06","year":"2019"},{"inv":"INV047","d1":"2019-07-05","d2":"2019-07-05","product":"PTS-14","cus":"Phillip Reed","dest":"AU","unit_price":35000.0,"unit_cost":18000.0,"qty":5.0,"sa1":175000.0,"sa2":175000.0,"ym":"2019-07","year":"2019"},{"inv":"INV048","d1":"2020-03-23","d2":"2020-03-23","product":"PTS-13","cus":"Betty Sanders","dest":"US","unit_price":13000.0,"unit_cost":13000.0,"qty":9.0,"sa1":117000.0,"sa2":117000.0,"ym":"2020-03","year":"2020"},{"inv":"INV049","d1":"2018-11-09","d2":"2018-11-09","product":"PTS-14","cus":"Barbara Alexande","dest":"AU","unit_price":33000.0,"unit_cost":18000.0,"qty":10.0,"sa1":330000.0,"sa2":330000.0,"ym":"2018-11","year":"2018"},{"inv":"INV050","d1":"2019-11-03","d2":"2019-11-03","product":"PTS-11","cus":"Annie Bailey","dest":"AU","unit_price":8000.0,"unit_cost":4000.0,"qty":6.0,"sa1":48000.0,"sa2":48000.0,"ym":"2019-11","year":"2019"},{"inv":"INV051","d1":"2018-05-21","d2":"2018-05-21","product":"PTS-11","cus":"Doris Jones","dest":"HK","unit_price":5000.0,"unit_cost":4000.0,"qty":10.0,"sa1":50000.0,"sa2":50000.0,"ym":"2018-05","year":"2018"},{"inv":"INV052","d1":"2020-12-27","d2":"2020-12-27","product":"PTS-11","cus":"Donald Anderson","dest":"HK","unit_price":4000.0,"unit_cost":4000.0,"qty":8.0,"sa1":32000.0,"sa2":32000.0,"ym":"2020-12","year":"2020"},{"inv":"INV053","d1":"2019-03-15","d2":"2019-03-15","product":"PTS-15","cus":"Brian Flores","dest":"JP","unit_price":10000.0,"unit_cost":7000.0,"qty":6.0,"sa1":60000.0,"sa2":60000.0,"ym":"2019-03","year":"2019"},{"inv":"INV054","d1":"2019-12-17","d2":"2019-12-17","product":"PTS-10","cus":"Linda Foster","dest":"AU","unit_price":20000.0,"unit_cost":14000.0,"qty":5.0,"sa1":100000.0,"sa2":100000.0,"ym":"2019-12","year":"2019"},{"inv":"INV055","d1":"2020-03-14","d2":"2020-03-14","product":"PTS-11","cus":"Clarence Willia","dest":"US","unit_price":7000.0,"unit_cost":4000.0,"qty":10.0,"sa1":70000.0,"sa2":70000.0,"ym":"2020-03","year":"2020"},{"inv":"INV056","d1":"2020-10-30","d2":"2020-10-30","product":"PTS-12","cus":"Jason Kelly","dest":"US","unit_price":3000.0,"unit_cost":3000.0,"qty":5.0,"sa1":15000.0,"sa2":15000.0,"ym":"2020-10","year":"2020"},{"inv":"INV057","d1":"2020-08-24","d2":"2020-08-24","product":"PTS-11","cus":"Deborah Hall","dest":"US","unit_price":5000.0,"unit_cost":4000.0,"qty":5.0,"sa1":25000.0,"sa2":25000.0,"ym":"2020-08","year":"2020"},{"inv":"INV058","d1":"2018-06-03","d2":"2018-06-03","product":"PTS-15","cus":"Wayne Howard","dest":"AU","unit_price":13000.0,"unit_cost":7000.0,"qty":9.0,"sa1":117000.0,"sa2":117000.0,"ym":"2018-06","year":"2018"},{"inv":"INV059","d1":"2018-02-28","d2":"2018-02-28","product":"PTS-12","cus":"Scott Adams","dest":"UK","unit_price":3000.0,"unit_cost":3000.0,"qty":10.0,"sa1":30000.0,"sa2":30000.0,"ym":"2018-02","year":"2018"},{"inv":"INV060","d1":"2018-12-29","d2":"2018-12-29","product":"PTS-15","cus":"Bruce Hill","dest":"US","unit_price":11000.0,"unit_cost":7000.0,"qty":7.0,"sa1":77000.0,"sa2":77000.0,"ym":"2018-12","year":"2018"},{"inv":"INV061","d1":"2018-06-10","d2":"2018-06-10","product":"PTS-11","cus":"Joe Robinson","dest":"US","unit_price":6000.0,"unit_cost":4000.0,"qty":8.0,"sa1":48000.0,"sa2":48000.0,"ym":"2018-06","year":"2018"},{"inv":"INV062","d1":"2018-10-13","d2":"2018-10-13","product":"PTS-11","cus":"Anne Bryant","dest":"JP","unit_price":6000.0,"unit_cost":4000.0,"qty":8.0,"sa1":48000.0,"sa2":48000.0,"ym":"2018-10","year":"2018"},{"inv":"INV063","d1":"2018-03-03","d2":"2018-03-03","product":"PTS-13","cus":"Peter Russell","dest":"AU","unit_price":16000.0,"unit_cost":13000.0,"qty":6.0,"sa1":96000.0,"sa2":96000.0,"ym":"2018-03","year":"2018"},{"inv":"INV064","d1":"2019-05-13","d2":"2019-05-13","product":"PTS-10","cus":"Fred Jackson","dest":"AU","unit_price":20000.0,"unit_cost":14000.0,"qty":10.0,"sa1":200000.0,"sa2":200000.0,"ym":"2019-05","year":"2019"},{"inv":"INV065","d1":"2018-04-12","d2":"2018-04-12","product":"PTS-13","cus":"Amanda Cox","dest":"US","unit_price":25000.0,"unit_cost":13000.0,"qty":9.0,"sa1":225000.0,"sa2":225000.0,"ym":"2018-04","year":"2018"},{"inv":"INV066","d1":"2019-01-21","d2":"2019-01-21","product":"PTS-10","cus":"Brenda Patterson","dest":"AU","unit_price":15000.0,"unit_cost":14000.0,"qty":5.0,"sa1":75000.0,"sa2":75000.0,"ym":"2019-01","year":"2019"},{"inv":"INV067","d1":"2019-05-30","d2":"2019-05-30","product":"PTS-15","cus":"Shirley Martine","dest":"AU","unit_price":8000.0,"unit_cost":7000.0,"qty":6.0,"sa1":48000.0,"sa2":48000.0,"ym":"2019-05","year":"2019"},{"inv":"INV068","d1":"2018-11-26","d2":"2018-11-26","product":"PTS-14","cus":"Joshua Bell","dest":"AU","unit_price":19000.0,"unit_cost":18000.0,"qty":6.0,"sa1":114000.0,"sa2":114000.0,"ym":"2018-11","year":"2018"},{"inv":"INV069","d1":"2020-05-12","d2":"2020-05-12","product":"PTS-13","cus":"Raymond Baker","dest":"US","unit_price":15000.0,"unit_cost":13000.0,"qty":8.0,"sa1":120000.0,"sa2":120000.0,"ym":"2020-05","year":"2020"},{"inv":"INV070","d1":"2019-11-06","d2":"2019-11-06","product":"PTS-10","cus":"Elizabeth Gonz","dest":"AU","unit_price":23000.0,"unit_cost":14000.0,"qty":5.0,"sa1":115000.0,"sa2":115000.0,"ym":"2019-11","year":"2019"},{"inv":"INV071","d1":"2020-11-25","d2":"2020-11-25","product":"PTS-12","cus":"John Evans","dest":"AU","unit_price":5000.0,"unit_cost":3000.0,"qty":9.0,"sa1":45000.0,"sa2":45000.0,"ym":"2020-11","year":"2020"},{"inv":"INV072","d1":"2018-12-22","d2":"2018-12-22","product":"PTS-11","cus":"Rose Rivera","dest":"AU","unit_price":6000.0,"unit_cost":4000.0,"qty":6.0,"sa1":36000.0,"sa2":36000.0,"ym":"2018-12","year":"2018"},{"inv":"INV073","d1":"2019-09-28","d2":"2019-09-28","product":"PTS-14","cus":"Bobby Allen","dest":"US","unit_price":22000.0,"unit_cost":18000.0,"qty":5.0,"sa1":110000.0,"sa2":110000.0,"ym":"2019-09","year":"2019"},{"inv":"INV074","d1":"2019-03-25","d2":"2019-03-25","product":"PTS-15","cus":"Steve Perry","dest":"AU","unit_price":12000.0,"unit_cost":7000.0,"qty":9.0,"sa1":108000.0,"sa2":108000.0,"ym":"2019-03","year":"2019"},{"inv":"INV075","d1":"2019-12-01","d2":"2019-12-01","product":"PTS-14","cus":"Terry Rodrig","dest":"AU","unit_price":36000.0,"unit_cost":18000.0,"qty":6.0,"sa1":216000.0,"sa2":216000.0,"ym":"2019-12","year":"2019"},{"inv":"INV076","d1":"2018-01-18","d2":"2018-01-18","product":"PTS-11","cus":"Amy Long","dest":"AU","unit_price":5000.0,"unit_cost":4000.0,"qty":7.0,"sa1":35000.0,"sa2":35000.0,"ym":"2018-01","year":"2018"},{"inv":"INV077","d1":"2018-11-19","d2":"2018-11-19","product":"PTS-11","cus":"Sandra Cook","dest":"UK","unit_price":6000.0,"unit_cost":4000.0,"qty":7.0,"sa1":42000.0,"sa2":42000.0,"ym":"2018-11","year":"2018"},{"inv":"INV078","d1":"2018-06-14","d2":"2018-06-14","product":"PTS-14","cus":"Jonathan Green","dest":"US","unit_price":19000.0,"unit_cost":18000.0,"qty":6.0,"sa1":114000.0,"sa2":114000.0,"ym":"2018-06","year":"2018"},{"inv":"INV079","d1":"2018-05-06","d2":"2018-05-06","product":"PTS-11","cus":"William Griffin","dest":"US","unit_price":7000.0,"unit_cost":4000.0,"qty":5.0,"sa1":35000.0,"sa2":35000.0,"ym":"2018-05","year":"2018"},{"inv":"INV080","d1":"2019-09-14","d2":"2019-09-14","product":"PTS-14","cus":"Dorothy Bennett","dest":"AU","unit_price":29000.0,"unit_cost":18000.0,"qty":7.0,"sa1":203000.0,"sa2":203000.0,"ym":"2019-09","year":"2019"},{"inv":"INV081","d1":"2020-08-30","d2":"2020-08-30","product":"PTS-13","cus":"Kevin Turner","dest":"JP","unit_price":18000.0,"unit_cost":13000.0,"qty":5.0,"sa1":90000.0,"sa2":90000.0,"ym":"2020-08","year":"2020"},{"inv":"INV082","d1":"2018-09-02","d2":"2018-09-02","product":"PTS-12","cus":"Walter White","dest":"AU","unit_price":5000.0,"unit_cost":3000.0,"qty":9.0,"sa1":45000.0,"sa2":45000.0,"ym":"2018-09","year":"2018"},{"inv":"INV083","d1":"2019-02-12","d2":"2019-02-12","product":"PTS-11","cus":"Angela Parker","dest":"AU","unit_price":5000.0,"unit_cost":4000.0,"qty":6.0,"sa1":30000.0,"sa2":30000.0,"ym":"2019-02","year":"2019"},{"inv":"INV084","d1":"2020-06-22","d2":"2020-06-22","product":"PTS-12","cus":"Gerald Barnes","dest":"HK","unit_price":5000.0,"unit_cost":3000.0,"qty":9.0,"sa1":45000.0,"sa2":45000.0,"ym":"2020-06","year":"2020"},{"inv":"INV085","d1":"2019-03-10","d2":"2019-03-10","product":"PTS-12","cus":"Todd Thomas","dest":"AU","unit_price":6000.0,"unit_cost":3000.0,"qty":5.0,"sa1":30000.0,"sa2":30000.0,"ym":"2019-03","year":"2019"},{"inv":"INV086","d1":"2018-08-31","d2":"2018-08-31","product":"PTS-10","cus":"Billy Price","dest":"AU","unit_price":27000.0,"unit_cost":14000.0,"qty":10.0,"sa1":270000.0,"sa2":270000.0,"ym":"2018-08","year":"2018"},{"inv":"INV087","d1":"2019-04-01","d2":"2019-04-01","product":"PTS-14","cus":"Eugene Ross","dest":"AU","unit_price":28000.0,"unit_cost":18000.0,"qty":9.0,"sa1":252000.0,"sa2":252000.0,"ym":"2019-04","year":"2019"},{"inv":"INV088","d1":"2019-03-17","d2":"2019-03-17","product":"PTS-12","cus":"Adam Young","dest":"AU","unit_price":4000.0,"unit_cost":3000.0,"qty":9.0,"sa1":36000.0,"sa2":36000.0,"ym":"2019-03","year":"2019"},{"inv":"INV089","d1":"2019-10-11","d2":"2019-10-11","product":"PTS-12","cus":"Marie Henderson","dest":"AU","unit_price":3000.0,"unit_cost":3000.0,"qty":5.0,"sa1":15000.0,"sa2":15000.0,"ym":"2019-10","year":"2019"},{"inv":"INV090","d1":"2019-06-01","d2":"2019-06-01","product":"PTS-12","cus":"Jeffrey Roberts","dest":"UK","unit_price":5000.0,"unit_cost":3000.0,"qty":9.0,"sa1":45000.0,"sa2":45000.0,"ym":"2019-06","year":"2019"},{"inv":"INV091","d1":"2018-01-11","d2":"2018-01-11","product":"PTS-10","cus":"Susan James","dest":"HK","unit_price":15000.0,"unit_cost":14000.0,"qty":5.0,"sa1":75000.0,"sa2":75000.0,"ym":"2018-01","year":"2018"},{"inv":"INV092","d1":"2020-07-20","d2":"2020-07-20","product":"PTS-13","cus":"Justin Richardson","dest":"HK","unit_price":23000.0,"unit_cost":13000.0,"qty":9.0,"sa1":207000.0,"sa2":207000.0,"ym":"2020-07","year":"2020"},{"inv":"INV093","d1":"2018-09-19","d2":"2018-09-19","product":"PTS-10","cus":"Harold Garcia","dest":"AU","unit_price":17000.0,"unit_cost":14000.0,"qty":8.0,"sa1":136000.0,"sa2":136000.0,"ym":"2018-09","year":"2018"},{"inv":"INV094","d1":"2020-01-04","d2":"2020-01-04","product":"PTS-13","cus":"Marilyn Mitchell","dest":"AU","unit_price":22000.0,"unit_cost":13000.0,"qty":9.0,"sa1":198000.0,"sa2":198000.0,"ym":"2020-01","year":"2020"},{"inv":"INV095","d1":"2018-06-19","d2":"2018-06-19","product":"PTS-10","cus":"Christina Perez","dest":"US","unit_price":23000.0,"unit_cost":14000.0,"qty":8.0,"sa1":184000.0,"sa2":184000.0,"ym":"2018-06","year":"2018"},{"inv":"INV096","d1":"2018-10-22","d2":"2018-10-22","product":"PTS-11","cus":"Carol Morris","dest":"US","unit_price":7000.0,"unit_cost":4000.0,"qty":8.0,"sa1":56000.0,"sa2":56000.0,"ym":"2018-10","year":"2018"},{"inv":"INV097","d1":"2019-11-18","d2":"2019-11-18","product":"PTS-13","cus":"Jane Brown","dest":"US","unit_price":24000.0,"unit_cost":13000.0,"qty":9.0,"sa1":216000.0,"sa2":216000.0,"ym":"2019-11","year":"2019"},{"inv":"INV098","d1":"2018-05-05","d2":"2018-05-05","product":"PTS-10","cus":"Christine Taylor","dest":"JP","unit_price":19000.0,"unit_cost":14000.0,"qty":5.0,"sa1":95000.0,"sa2":95000.0,"ym":"2018-05","year":"2018"},{"inv":"INV099","d1":"2018-10-28","d2":"2018-10-28","product":"PTS-13","cus":"Jerry Coleman","dest":"AU","unit_price":22000.0,"unit_cost":13000.0,"qty":9.0,"sa1":198000.0,"sa2":198000.0,"ym":"2018-10","year":"2018"}],"meta":[["報告標題","銷售數據分析儀表板"],["來源檔案","Dashboard_Data.xlsx"],["來源工作表","SalesData（另含隱藏工作表 PivotTable Answers，已排除）"],["報告期","來源未載明；資料涵蓋 2018-01-11 至 2020-12-27"],["貨幣單位","$（來源格式 #,##0.00，未載明貨幣代碼）"],["資料筆數","99 筆發票資料列"],["報告目的","來源未載明"],["產出說明","單一 HTML 檔，資料內嵌，無外部資源"]],"insights":[{"tag":"ins","label":"管理層摘要","title":"整體表現","items":["期間共 <b>99</b> 張發票，對應 <b>99</b> 位不重複客戶（每張發票一客戶，無重複客戶）。","總銷售額（SA1 合計）為 <b>$9,890,000</b>，推算成本 <b>$6,647,000</b>，推算毛利 <b>$3,243,000</b>，毛利率 <b>32.8%</b>。","總數量 <b>705</b>，平均單筆銷售額 <b>$99,899</b>。","資料橫跨 <b>2018–2020</b> 共 <b>36</b> 個月份，期間內每個月均有紀錄，無缺月。"]},{"tag":"risk","label":"風險與異常","title":"須優先注意事項","items":["<b>9</b> 張發票之 UnitPrice 等於 UnitCost，毛利率為 <b>0.0%</b>：INV013、INV037、INV042、INV046、INV048、INV052、INV056、INV059、INV089，合計銷售額 <b>$322,000</b>，未產生任何毛利。","銷售額逐年下滑：2019 年較 2018 年 <b>-14.7%</b>；2020 年較 2019 年 <b>-28.1%</b>。","目的地高度集中：AU 佔 <b>50.2%</b>，前兩大（AU、US）合計 <b>79.9%</b>。","產品高度集中：PTS-14 與 PTS-13 合計佔 <b>55.2%</b>。","目的地中以 <b>HK</b> 毛利率最低，為 <b>29.2%</b>，低於整體 32.8% 約 3.6 個百分點。"]},{"tag":"ins","label":"洞察","title":"趨勢與結構","items":["各產品毛利率介於 <b>29.7%</b>（PTS-11）與 <b>37.2%</b>（PTS-13）之間。","銷售額最高月份為 <b>2018-06</b>（$859,000）；最低月份為 <b>2020-12</b>（$32,000），相差 <b>26.8</b> 倍。","單筆數量介於 <b>5–12</b>；單價介於 <b>$3,000–$36,000</b>。","高單價產品亦有低毛利情形：PTS-14 為銷售額最高產品（28.8%），但毛利率 31.2% 並非最高。","產品與目的地組合中有 <b>4</b> 個組合於來源資料中無任何紀錄：PTS-10/UK、PTS-14/HK、PTS-14/JP、PTS-15/UK。"]},{"tag":"act","label":"建議行動","title":"依來源數據可支持之後續動作","items":["優先檢視 <b>9</b> 張零毛利發票（合計 $322,000）之定價與成本口徑，確認是否為報價或成本登錄異常。","針對毛利率最低之目的地 <b>HK</b>（29.2%）檢視定價與成本結構。","就 <b>AU</b> 佔 50.2% 之市場集中度，評估分散布局以降低單一市場風險。","檢視銷售額佔比最低產品 <b>PTS-12</b>（6.7%，毛利率 32.4%）之產品策略。","延續 2020 年較 2019 年 <b>-28.1%</b> 之銷售額變化，逐月追蹤以確認趨勢是否延續。","來源檔案未提供目標值、預算或前期正式比較基準，故無法計算達成率；建議補齊後再納入儀表板。"]}],"notes":["報告目的：來源檔案（SalesData 工作表）未載明報告目的。本儀表板僅為來源銷售明細之彙整呈現，不推論經營意圖。","報告期：來源檔案未載明正式報告期。資料涵蓋期間係由 <code>Date1</code> 欄推算，為 2018 年 1 月 11 日 至 2020 年 12 月 27 日，共 36 個月份、3 個年度（2018、2019、2020）。期間內無缺月。","貨幣與單位：來源檔案將 <code>UnitPrice</code>、<code>UnitCost</code>、<code>SA1</code>、<code>SA2</code> 格式化為 <code>_(&quot;$&quot;* #,##0.00_)</code>（美元符號、兩位小數），<b>未載明貨幣代碼</b>（如 USD、HKD）；本儀表板一律以 <code>$</code> 呈現，不作幣別換算或推定。<code>Qty</code> 欄未載明計量單位。<span class=\"gap\">來源未提供之單位資訊，不予推定。</span>","<b>重複欄位之處理</b>：依來源 <code>Table1</code> 定義，<code>Date2</code> 與 <code>SA2</code> 均為計算欄，其值分別與 <code>Date1</code>、<code>SA1</code> 完全相同（各 <b>99/99</b> 筆經核對相符）。為避免重複計算，所有彙總僅採用 <code>Date1</code> 與 <code>SA1</code>；<code>Date2</code>、<code>SA2</code> 僅於明細表保留顯示以供追溯。","<b>SA1 之來源定義</b>：來源 <code>Table1</code> 將 <code>SA1</code> 定義為 <code>UnitPrice × Qty</code>，經核對全部 99 筆均相符，故本儀表板以 SA1 作為銷售額口徑。","<b>成本與毛利為推算值</b>：來源檔案<b>未提供</b>成本總額欄位或毛利欄位。本儀表板以 <code>UnitCost × Qty</code> 推算成本，以「SA1 − 推算成本」推算毛利。此為本儀表板之計算口徑，非來源檔案原有欄位，於明細表中以橘色標示。<span class=\"gap\">來源未提供毛利或成本總額，不予虛構。</span>","已排除之隱藏工作表：來源活頁簿中名為 <code>PivotTable Answers</code> 之工作表狀態為隱藏（<code>state=\"hidden\"</code>），其內容為樞紐分析練習題之答案說明，且引用本檔案中<b>不存在</b>之 <code>SampleData</code> 工作表（OrdersTable、Region、Category 等欄位），與本報告資料無關，依規範排除。","已移除之非必要個人資料與中繼資料：來源檔案之文件屬性與內部結構含檔案作者、公司內部使用者帳號與電郵、資訊保護敏感度標籤（<code>Restricted</code>）、授權識別碼、本機檔案路徑、印表機設定、修訂紀錄與人員資訊等，均與報告內容無關，已排除。","<b>客戶名稱</b>：<code>CUS</code> 欄為來源資料原有之客戶姓名，屬明細分析之必要欄位，故予保留。經核對，99 筆發票對應 99 位不重複客戶，無任何客戶重複出現。","<b>空白與重複資料核對</b>：<code>SalesData</code> 共 99 筆資料列，無空白列、無重複發票號、無完全重複之資料列，各欄位均無空值，已依規範移除空白、重複或無關資料。","未提供之比較基準：來源檔案未提供目標值、預算、預測值、退貨或折扣資訊，亦無正式之同期比較基準，故本儀表板不呈現達成率、預算差異等指標。<span class=\"gap\">如需該等指標，須由來源另行提供。</span>","輸出一致性核對：本儀表板所呈現之所有數值、百分比、標籤、單位與日期，均於產生時由來源資料重新計算並核對，未使用任何範例或預留內容。"]}</script>
+<script>
+"use strict";
+(function(){
+var P = JSON.parse(document.getElementById("payload").textContent);
+var ROWS = P.rows, META = P.meta, INS = P.insights, NOTES = P.notes;
+var TIP = document.getElementById("tip");
+
+/* ---------- helpers ---------- */
+function n0(v){ return (v||0).toLocaleString("en-US",{maximumFractionDigits:0}); }
+function money(v){ return "$"+(v||0).toLocaleString("en-US",{maximumFractionDigits:0}); }
+function pct(v,d){ return (v*100).toFixed(d===undefined?1:d)+"%"; }
+function esc(s){ return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+function el(tag,attrs,parent){
+  var a=document.createElementNS("http://www.w3.org/2000/svg",tag);
+  for(var k in attrs) if(attrs[k]!==null&&attrs[k]!==undefined) a.setAttribute(k,attrs[k]);
+  if(parent) parent.appendChild(a); return a;
+}
+function $(id){ return document.getElementById(id); }
+function showTip(ev,html){
+  TIP.innerHTML=html; TIP.style.opacity="1";
+  var r=TIP.getBoundingClientRect();
+  var x=ev.clientX+14, y=ev.clientY-r.height-12;
+  if(x+r.width>window.innerWidth-8) x=window.innerWidth-r.width-8;
+  if(y<8) y=ev.clientY+18;
+  TIP.style.left=x+"px"; TIP.style.top=y+"px";
+}
+function hideTip(){ TIP.style.opacity="0"; }
+function tipRows(rows){ return rows.map(function(r){ return '<div class="row"><span>'+r[0]+'</span><b>'+r[1]+'</b></div>'; }).join(""); }
+
+/* ---------- derived measures (disclosed as derived) ---------- */
+ROWS.forEach(function(r){
+  r.revenue = r.sa1;
+  r.cost = r.unit_cost * r.qty;
+  r.profit = r.revenue - r.cost;
+  r.margin = r.revenue ? r.profit / r.revenue : 0;
+  r.ym = r.d1.slice(0,7);
+  r.year = r.d1.slice(0,4);
+});
+var ALL = ROWS.slice();
+
+/* ---------- state ---------- */
+var state = { year:"", dest:"", prod:"", cus:"" };
+var sortKey = "d1", sortDir = 1, tableQuery = "";
+
+function apply(){
+  return ALL.filter(function(r){
+    if(state.year && r.year!==state.year) return false;
+    if(state.dest && r.dest!==state.dest) return false;
+    if(state.prod && r.product!==state.prod) return false;
+    if(state.cus && r.cus.toLowerCase().indexOf(state.cus.toLowerCase())<0) return false;
+    return true;
+  });
+}
+function sums(rows){
+  var o={rev:0,cost:0,qty:0,n:rows.length,cust:{}};
+  rows.forEach(function(r){ o.rev+=r.revenue; o.cost+=r.cost; o.qty+=r.qty; o.cust[r.cus]=1; });
+  o.profit=o.rev-o.cost; o.margin=o.rev?o.profit/o.rev:0;
+  o.customers=Object.keys(o.cust).length;
+  o.avg=o.n?o.rev/o.n:0;
+  return o;
+}
+function groupBy(rows,key){
+  var m={},order=[];
+  rows.forEach(function(r){
+    if(!m[r[key]]){ m[r[key]]={rev:0,cost:0,qty:0,n:0}; order.push(r[key]); }
+    var g=m[r[key]]; g.rev+=r.revenue; g.cost+=r.cost; g.qty+=r.qty; g.n++;
+  });
+  order.forEach(function(k){ m[k].profit=m[k].rev-m[k].cost; m[k].margin=m[k].rev?m[k].profit/m[k].rev:0; });
+  return {map:m,order:order};
+}
+
+/* ---------- header meta ---------- */
+(function(){
+  $("metaGrid").innerHTML = META.map(function(m){
+    return '<div class="meta"><span class="k">'+esc(m[0])+'</span><span class="v">'+esc(m[1])+'</span></div>';
+  }).join("");
+})();
+
+/* ---------- KPIs ---------- */
+function kpiHTML(rows){
+  var s=sums(rows);
+  var years=groupBy(rows,"year");
+  var ys=years.order.slice().sort();
+  var yoy="—", yoyCls="";
+  if(ys.length>=2){
+    var a=years.map[ys[ys.length-2]].rev, b=years.map[ys[ys.length-1]].rev;
+    if(a>0){ var d=(b-a)/a; yoy=(d>=0?"+":"")+(d*100).toFixed(1)+"%"; yoyCls=d>=0?"up":"down"; }
+  }
+  var zero=rows.filter(function(r){ return r.profit===0; }).length;
+  var cards=[
+    ["總銷售額（SA1 合計）", money(s.rev), s.n+" 張發票", "accent",""],
+    ["推算總成本", money(s.cost), "UnitCost × Qty", "o",""],
+    ["推算毛利", money(s.profit), "銷售額 − 成本", "g",""],
+    ["毛利率", pct(s.margin), "毛利 ÷ 銷售額", "g",""],
+    ["發票張數", n0(s.n), "來源資料列數", "accent",""],
+    ["總數量", n0(s.qty), "Qty 合計，單位：來源未提供", "accent",""],
+    ["平均單筆銷售額", money(s.avg), "總銷售額 ÷ 發票張數", "accent",""],
+    ["不重複客戶數", n0(s.customers), "依 CUS 欄", "accent",""],
+    ["最近年度銷售額變化", yoy, "最末兩年度比較", "r", yoyCls],
+    ["零毛利發票", n0(zero), "UnitPrice = UnitCost 之發票", zero?"r":"accent",""]
+  ];
+  $("kpis").innerHTML = cards.map(function(c){
+    var cls = c[3]==="r"?" r":c[3]==="g"?" g":c[3]==="o"?" o":"";
+    var val = c[5] ? '<span class="delta '+c[5]+'">'+esc(c[1])+'</span>' : esc(c[1]);
+    return '<div class="kpi'+cls+'"><div class="lab">'+esc(c[0])+'</div><div class="val">'+val+'</div><div class="hint">'+esc(c[2])+'</div></div>';
+  }).join("");
+}
+
+/* ---------- monthly trend ---------- */
+function drawTrend(rows){
+  var svg=$("trendChart"); while(svg.firstChild) svg.removeChild(svg.firstChild);
+  var g=groupBy(rows,"ym"); var keys=g.order.slice().sort();
+  var W=1120,H=360, L=78,R=22,T=18,B=44;
+  var iw=W-L-R, ih=H-T-B;
+  if(!keys.length){ el("text",{x:W/2,y:H/2,"text-anchor":"middle",class:"axl"},svg).textContent="目前篩選條件下無資料"; return; }
+  var max=0; keys.forEach(function(k){ max=Math.max(max,g.map[k].rev,g.map[k].profit); });
+  max=Math.ceil(max/100000)*100000; if(max<=0) max=1;
+  var x=function(i){ return keys.length===1? L+iw/2 : L+iw*i/(keys.length-1); };
+  var y=function(v){ return T+ih-ih*(v/max); };
+  // gridlines + y axis
+  for(var t=0;t<=4;t++){
+    var v=max*t/4, yy=y(v);
+    el("line",{x1:L,y1:yy,x2:W-R,y2:yy,class:"gridline"},svg);
+    el("text",{x:L-10,y:yy+4,"text-anchor":"end",class:"axl"},svg).textContent="$"+n0(v);
+  }
+  // year tick labels (period range is stated above the chart, so no extra month labels here)
+  var prevY=null;
+  keys.forEach(function(k,i){
+    var yr=k.slice(0,4);
+    if(yr!==prevY && i>0){
+      el("line",{x1:x(i),y1:T,x2:x(i),y2:T+ih,stroke:"var(--line)","stroke-dasharray":"3 3"},svg);
+    }
+    if(yr!==prevY){
+      el("text",{x:x(i),y:H-16,class:"axl","text-anchor":"middle",style:"font-weight:700;font-size:12px"},svg).textContent=yr;
+      prevY=yr;
+    }
+  });
+
+  var rpath=keys.map(function(k,i){ return (i?"L":"M")+x(i)+" "+y(g.map[k].rev); }).join(" ");
+  var ppath=keys.map(function(k,i){ return (i?"L":"M")+x(i)+" "+y(g.map[k].profit); }).join(" ");
+  el("path",{d:rpath+" L"+x(keys.length-1)+" "+y(0)+" L"+x(0)+" "+y(0)+" Z",fill:"var(--accent)","fill-opacity":".13"},svg);
+  el("path",{d:rpath,fill:"none",stroke:"var(--accent)","stroke-width":2.4,"stroke-linejoin":"round"},svg);
+  el("path",{d:ppath,fill:"none",stroke:"var(--accent-2)","stroke-width":2,"stroke-dasharray":"5 4","stroke-linejoin":"round"},svg);
+  keys.forEach(function(k,i){
+    el("circle",{cx:x(i),cy:y(g.map[k].rev),r:3,fill:"var(--accent)"},svg);
+  });
+  // hit areas
+  var bw=iw/Math.max(keys.length-1,1);
+  keys.forEach(function(k,i){
+    var hit=el("rect",{x:x(i)-bw/2,y:T-6,width:Math.max(bw,10),height:ih+12,fill:"transparent",class:"hit",tabindex:"0",role:"button","aria-label":k+" 銷售額 "+money(g.map[k].rev)},svg);
+    var g0=g.map[k];
+    var html='<div class="t">'+k+'</div>'+tipRows([
+      ["銷售額",money(g0.rev)],["毛利（推算）",money(g0.profit)],
+      ["毛利率",pct(g0.margin)],["數量",n0(g0.qty)],["發票張數",n0(g0.n)]
+    ]);
+    hit.addEventListener("mousemove",function(ev){ showTip(ev,html); });
+    hit.addEventListener("mouseleave",hideTip);
+    hit.addEventListener("focus",function(){
+      var r=hit.getBoundingClientRect();
+      showTip({clientX:r.left+r.width/2,clientY:r.top},html);
+    });
+    hit.addEventListener("blur",hideTip);
+  });
+  svg.setAttribute("aria-label","逐月銷售額與毛利趨勢圖，共 "+keys.length+" 個月，期間 "+keys[0]+" 至 "+keys[keys.length-1]+"。最高月份為 $"+n0(max)+" 級距。");
+}
+
+/* ---------- product bars ---------- */
+function drawProd(rows){
+  var svg=$("prodChart"); while(svg.firstChild) svg.removeChild(svg.firstChild);
+  var g=groupBy(rows,"product");
+  var keys=g.order.slice().sort(function(a,b){ return g.map[b].rev-g.map[a].rev; });
+  var W=560,H=340,L=70,R=20,T=16,B=52, iw=W-L-R, ih=H-T-B;
+  if(!keys.length){ el("text",{x:W/2,y:H/2,"text-anchor":"middle",class:"axl"},svg).textContent="無資料"; return; }
+  var max=0; keys.forEach(function(k){ max=Math.max(max,g.map[k].rev); });
+  var step=iw/keys.length, bw=Math.min(30,step/3.2);
+  for(var t=0;t<=4;t++){
+    var v=max*t/4, yy=T+ih-ih*t/4;
+    el("line",{x1:L,y1:yy,x2:W-R,y2:yy,class:"gridline"},svg);
+    el("text",{x:L-9,y:yy+4,"text-anchor":"end",class:"axl"},svg).textContent="$"+n0(v);
+  }
+  keys.forEach(function(k,i){
+    var g0=g.map[k], cx=L+step*i+step/2;
+    var hr=ih*(g0.rev/max), hp=ih*(g0.profit/max);
+    var xr=cx-bw-2, xp=cx+2;
+    el("rect",{x:xr,y:T+ih-hr,width:bw,height:Math.max(hr,1),fill:"var(--accent)",rx:3,class:"hit"},svg);
+    el("rect",{x:xp,y:T+ih-hp,width:bw,height:Math.max(hp,1),fill:"var(--accent-2)",rx:3,class:"hit"},svg);
+    el("text",{x:cx,y:T+ih-hr-6,"text-anchor":"middle",class:"axl",style:"font-size:10.5px;font-weight:600;fill:var(--text)"},svg).textContent="$"+Math.round(g0.rev/1000)+"k";
+    el("text",{x:cx,y:H-30,"text-anchor":"middle",class:"axl",style:"font-weight:700;font-size:12px;fill:var(--text)"},svg).textContent=k;
+    el("text",{x:cx,y:H-14,"text-anchor":"middle",class:"axl"},svg).textContent=pct(g0.margin)+" 毛利";
+    var hit=el("rect",{x:L+step*i,y:T,width:step,height:ih,fill:"transparent",class:"hit",tabindex:"0",role:"button","aria-label":k+" 銷售額 "+money(g0.rev)+"，毛利率 "+pct(g0.margin)},svg);
+    var html='<div class="t">'+k+'</div>'+tipRows([
+      ["銷售額",money(g0.rev)],["毛利（推算）",money(g0.profit)],["毛利率",pct(g0.margin)],
+      ["數量",n0(g0.qty)],["發票張數",n0(g0.n)]
+    ]);
+    hit.addEventListener("mousemove",function(ev){ showTip(ev,html); });
+    hit.addEventListener("mouseleave",hideTip);
+  });
+  svg.setAttribute("aria-label","產品銷售額與毛利比較圖，最高為 "+keys[0]+" "+money(g.map[keys[0]].rev)+"。");
+}
+
+/* ---------- destination donut ---------- */
+var DESTCOL=["#3b5bdb","#0ca678","#e8590c","#d6336c","#7048e8","#1098ad","#f59f00","#495057"];
+function drawDest(rows){
+  var svg=$("destChart"); while(svg.firstChild) svg.removeChild(svg.firstChild);
+  var g=groupBy(rows,"dest");
+  var keys=g.order.slice().sort(function(a,b){ return g.map[b].rev-g.map[a].rev; });
+  var W=560,H=340,cx=W/2,cy=H/2-8,R0=118,r0=72;
+  var total=0; keys.forEach(function(k){ total+=g.map[k].rev; });
+  if(!keys.length||total<=0){ el("text",{x:cx,y:cy,"text-anchor":"middle",class:"axl"},svg).textContent="無資料"; $("destLegend").innerHTML=""; return; }
+  var a0=-Math.PI/2;
+  keys.forEach(function(k,i){
+    var frac=g.map[k].rev/total, a1=a0+frac*Math.PI*2, col=DESTCOL[i%DESTCOL.length];
+    var big=(a1-a0)>Math.PI?1:0;
+    var d="M"+(cx+R0*Math.cos(a0))+" "+(cy+R0*Math.sin(a0))+
+          " A"+R0+" "+R0+" 0 "+big+" 1 "+(cx+R0*Math.cos(a1))+" "+(cy+R0*Math.sin(a1))+
+          " L"+(cx+r0*Math.cos(a1))+" "+(cy+r0*Math.sin(a1))+
+          " A"+r0+" "+r0+" 0 "+big+" 0 "+(cx+r0*Math.cos(a0))+" "+(cy+r0*Math.sin(a0))+" Z";
+    var p=el("path",{d:d,fill:col,stroke:"var(--card)","stroke-width":1.5,class:"hit",tabindex:"0",role:"button","aria-label":k+" 銷售額 "+money(g.map[k].rev)+"，佔比 "+pct(frac)},svg);
+    var g0=g.map[k];
+    var html='<div class="t">目的地 '+k+'</div>'+tipRows([
+      ["銷售額",money(g0.rev)],["佔比",pct(frac)],["毛利（推算）",money(g0.profit)],
+      ["毛利率",pct(g0.margin)],["數量",n0(g0.qty)],["發票張數",n0(g0.n)]
+    ]);
+    p.addEventListener("mousemove",function(ev){ showTip(ev,html); });
+    p.addEventListener("mouseleave",hideTip);
+    a0=a1;
+  });
+  el("text",{x:cx,y:cy-6,"text-anchor":"middle",style:"font-size:12px;fill:var(--muted)"},svg).textContent="總銷售額";
+  el("text",{x:cx,y:cy+18,"text-anchor":"middle",style:"font-size:17px;font-weight:700;fill:var(--text)"},svg).textContent=money(total);
+  $("destLegend").innerHTML=keys.map(function(k,i){
+    return '<span class="item"><span class="sw" style="background:'+DESTCOL[i%DESTCOL.length]+'"></span>'+esc(k)+' · '+pct(g.map[k].rev/total)+'</span>';
+  }).join("");
+  svg.setAttribute("aria-label","目的地銷售額佔比圓環圖，最高為 "+keys[0]+" 佔 "+pct(g.map[keys[0]].rev/total)+"。");
+}
+
+/* ---------- yearly bars ---------- */
+function drawYear(rows){
+  var svg=$("yearChart"); while(svg.firstChild) svg.removeChild(svg.firstChild);
+  var g=groupBy(rows,"year"); var keys=g.order.slice().sort();
+  var W=560,H=340,L=70,R=20,T=16,B=52, iw=W-L-R, ih=H-T-B;
+  if(!keys.length){ el("text",{x:W/2,y:H/2,"text-anchor":"middle",class:"axl"},svg).textContent="無資料"; return; }
+  var max=0; keys.forEach(function(k){ max=Math.max(max,g.map[k].rev); });
+  var step=iw/keys.length, bw=Math.min(38,step/3);
+  for(var t=0;t<=4;t++){
+    var yy=T+ih-ih*t/4;
+    el("line",{x1:L,y1:yy,x2:W-R,y2:yy,class:"gridline"},svg);
+    el("text",{x:L-9,y:yy+4,"text-anchor":"end",class:"axl"},svg).textContent="$"+n0(max*t/4);
+  }
+  keys.forEach(function(k,i){
+    var g0=g.map[k], cx=L+step*i+step/2;
+    var hr=ih*(g0.rev/max), hp=ih*(g0.profit/max);
+    el("rect",{x:cx-bw-2,y:T+ih-hr,width:bw,height:Math.max(hr,1),fill:"var(--accent)",rx:3},svg);
+    el("rect",{x:cx+2,y:T+ih-hp,width:bw,height:Math.max(hp,1),fill:"var(--accent-3)",rx:3},svg);
+    el("text",{x:cx,y:H-30,"text-anchor":"middle",class:"axl",style:"font-weight:700;font-size:12px;fill:var(--text)"},svg).textContent=k;
+    el("text",{x:cx,y:H-14,"text-anchor":"middle",class:"axl"},svg).textContent=pct(g0.margin)+" 毛利率";
+    var hit=el("rect",{x:L+step*i,y:T,width:step,height:ih,fill:"transparent",class:"hit",tabindex:"0",role:"button","aria-label":k+"年 銷售額 "+money(g0.rev)+"，毛利率 "+pct(g0.margin)},svg);
+    var html='<div class="t">'+k+' 年</div>'+tipRows([
+      ["銷售額",money(g0.rev)],["毛利（推算）",money(g0.profit)],["毛利率",pct(g0.margin)],
+      ["數量",n0(g0.qty)],["發票張數",n0(g0.n)]
+    ]);
+    hit.addEventListener("mousemove",function(ev){ showTip(ev,html); });
+    hit.addEventListener("mouseleave",hideTip);
+  });
+  svg.setAttribute("aria-label","年度銷售額與毛利柱狀圖，年度為 "+keys.join("、")+"。");
+}
+
+/* ---------- heatmap ---------- */
+function drawHeat(rows){
+  var g=groupBy(rows,"product"), d=groupBy(rows,"dest");
+  var prods=g.order.slice().sort(), dests=d.order.slice().sort();
+  var m={},max=0;
+  rows.forEach(function(r){ var k=r.product+"|"+r.dest; m[k]=(m[k]||0)+r.revenue; if(m[k]>max) max=m[k]; });
+  var h='<table><thead><tr><th></th>'+dests.map(function(x){ return '<th>'+esc(x)+'</th>'; }).join("")+"</tr></thead><tbody>";
+  prods.forEach(function(p){
+    h+='<tr><th class="rh">'+esc(p)+'</th>';
+    dests.forEach(function(x){
+      var v=m[p+"|"+x]||0, t=max?v/max:0;
+      var bg=v? "rgba(59,91,219,"+(0.08+t*0.82).toFixed(3)+")" : "transparent";
+      var col=(t>0.55)?"#fff":"var(--text)";
+      h+='<td'+(v?"":" class=\"zero\"")+' style="background:'+bg+(v?";color:"+col:"")+'" title="'+esc(p+" / "+x+"："+(v?money(v):"無紀錄"))+'">'+(v?n0(v):"—")+'</td>';
+    });
+    h+="</tr>";
+  });
+  h+="</tbody></table>";
+  $("heatmap").innerHTML=h;
+}
+
+/* ---------- insights ---------- */
+function drawInsights(){
+  $("insights").innerHTML = INS.map(function(sec){
+    var t = sec.tag==="risk" ? "risk" : sec.tag==="act" ? "act" : "ins";
+    return '<div class="ins"><h3><span class="tag '+t+'">'+esc(sec.label)+'</span>'+esc(sec.title)+'</h3><ul>'+
+      sec.items.map(function(i){ return "<li>"+i+"</li>"; }).join("")+"</ul></div>";
+  }).join("");
+}
+
+/* ---------- notes ---------- */
+function drawNotes(){
+  $("notesList").innerHTML = NOTES.map(function(x){ return "<li>"+x+"</li>"; }).join("");
+}
+
+/* ---------- detail table ---------- */
+var COLS=[
+  {k:"inv",   t:"INV #",   n:0},
+  {k:"d1",    t:"Date1",   n:0},
+  {k:"d2",    t:"Date2",   n:0},
+  {k:"product",t:"Product",n:0},
+  {k:"cus",   t:"CUS",     n:0},
+  {k:"dest",  t:"DEST",    n:0},
+  {k:"unit_price",t:"UnitPrice",n:1},
+  {k:"unit_cost", t:"UnitCost", n:1},
+  {k:"qty",   t:"Qty",     n:1},
+  {k:"sa1",   t:"SA1",     n:1},
+  {k:"sa2",   t:"SA2",     n:1},
+  {k:"cost",  t:"推算成本", n:1, d:1},
+  {k:"profit",t:"推算毛利", n:1, d:1},
+  {k:"margin",t:"毛利率",   n:2, d:1}
+];
+function tableRows(){
+  var rows=apply();
+  if(tableQuery){
+    var q=tableQuery.toLowerCase();
+    rows=rows.filter(function(r){
+      return (r.inv+" "+r.cus+" "+r.product+" "+r.dest+" "+r.d1+" "+r.d2).toLowerCase().indexOf(q)>=0;
+    });
+  }
+  rows.sort(function(a,b){
+    var A=a[sortKey],B=b[sortKey];
+    if(typeof A==="string"){ return sortDir*A.localeCompare(B); }
+    return sortDir*((A||0)-(B||0));
+  });
+  return rows;
+}
+function drawTable(){
+  var rows=tableRows();
+  $("tHead").innerHTML = COLS.map(function(c){
+    var on = c.k===sortKey;
+    return '<th class="'+(c.n===1||c.n===2?"num ":"")+(c.d?"derived ":"")+(on?"on":"")+'" data-k="'+c.k+'" tabindex="0" role="button" aria-label="依 '+c.t+' 排序">'+
+      c.t+'<span class="ar">'+(on?(sortDir>0?"▲":"▼"):"⇅")+'</span></th>';
+  }).join("");
+  var html=rows.map(function(r){
+    return "<tr class=\""+(r.profit===0?"zero":"")+"\">"+
+      "<td>"+esc(r.inv)+"</td><td>"+esc(r.d1)+"</td><td>"+esc(r.d2)+"</td>"+
+      "<td>"+esc(r.product)+"</td><td>"+esc(r.cus)+"</td><td>"+esc(r.dest)+"</td>"+
+      "<td class=\"num\">$"+n0(r.unit_price)+"</td><td class=\"num\">$"+n0(r.unit_cost)+"</td><td class=\"num\">"+n0(r.qty)+"</td>"+
+      "<td class=\"num\">$"+n0(r.sa1)+"</td><td class=\"num\">$"+n0(r.sa2)+"</td>"+
+      "<td class=\"num derived\">$"+n0(r.cost)+"</td><td class=\"num derived\">$"+n0(r.profit)+"</td>"+
+      "<td class=\"num\">"+pct(r.margin)+"</td></tr>";
+  }).join("");
+  $("tBody").innerHTML = html || '<tr><td colspan="14" style="padding:26px;text-align:center;color:var(--muted)">沒有符合條件的資料</td></tr>';
+  var s=sums(rows);
+  $("tMeta").textContent="顯示 "+rows.length+" / "+ALL.length+" 筆 · 銷售額 "+money(s.rev)+" · 毛利 "+money(s.profit)+" · 毛利率 "+pct(s.margin);
+  $("tblNote").innerHTML="共 "+ALL.length+" 筆來源資料列，對應工作表 <b>SalesData</b> 之 11 個欄位。橘色欄位（推算成本、推算毛利、毛利率）為本儀表板依來源欄位計算之衍生值，非來源檔案原有欄位。點擊欄位標題可切換排序。";
+}
+$("tHead").addEventListener("click",function(ev){
+  var th=ev.target.closest("th"); if(!th) return;
+  var k=th.getAttribute("data-k");
+  if(k===sortKey) sortDir=-sortDir; else { sortKey=k; sortDir=1; }
+  drawTable();
+});
+$("tHead").addEventListener("keydown",function(ev){
+  if(ev.key==="Enter"||ev.key===" "){ ev.preventDefault(); ev.target.click(); }
+});
+$("tSearch").addEventListener("input",function(){ tableQuery=this.value.trim(); drawTable(); });
+
+/* ---------- filter wiring ---------- */
+function fillSelects(){
+  var years=Array.from(new Set(ALL.map(function(r){return r.year;}))).sort();
+  var dests=Array.from(new Set(ALL.map(function(r){return r.dest;}))).sort();
+  var prods=Array.from(new Set(ALL.map(function(r){return r.product;}))).sort();
+  $("fYear").innerHTML='<option value="">全部年度</option>'+years.map(function(v){return '<option value="'+v+'">'+v+'</option>';}).join("");
+  $("fDest").innerHTML='<option value="">全部目的地</option>'+dests.map(function(v){return '<option value="'+v+'">'+v+'</option>';}).join("");
+  $("fProd").innerHTML='<option value="">全部產品</option>'+prods.map(function(v){return '<option value="'+v+'">'+v+'</option>';}).join("");
+}
+function filterChips(rows){
+  var chips=[];
+  if(state.year) chips.push("年度：" + state.year);
+  if(state.dest) chips.push("目的地：" + state.dest);
+  if(state.prod) chips.push("產品：" + state.prod);
+  if(state.cus)  chips.push("客戶關鍵字：" + state.cus);
+  var head = '<span>目前條件：</span>';
+  if(!chips.length) return head+'<span class="chip">未套用任何篩選（全部 '+ALL.length+' 筆）</span>';
+  return head + chips.map(function(c,i){
+    return '<span class="chip" data-i="'+i+'">'+esc(c)+' ✕</span>';
+  }).join("") + '<span class="chip" style="background:rgba(12,166,120,.12);color:var(--accent-2)">符合 '+sums(rows).n+' 筆</span>';
+}
+function chipRemove(idx){
+  var order=[];
+  if(state.year) order.push("year");
+  if(state.dest) order.push("dest");
+  if(state.prod) order.push("prod");
+  if(state.cus)  order.push("cus");
+  var k=order[idx];
+  if(k==="cus"){ state.cus=""; $("fCus").value=""; }
+  else { state[k]=""; $(k==="year"?"fYear":k==="dest"?"fDest":"fProd").value=""; }
+}
+function render(){
+  var rows=apply();
+  kpiHTML(rows);
+  drawTrend(rows); drawProd(rows); drawDest(rows); drawYear(rows); drawHeat(rows);
+  $("filterState").innerHTML=filterChips(rows);
+  $("trendNote").textContent="期間 "+(rows.length?rows.map(function(r){return r.ym;}).sort()[0]:"—")+" 至 "+(rows.length?rows.map(function(r){return r.ym;}).sort().slice(-1)[0]:"—")+"，共 "+new Set(rows.map(function(r){return r.ym;})).size+" 個月份。";
+  drawTable();
+  drawInsights();
+}
+["fYear","fDest","fProd"].forEach(function(id){
+  $(id).addEventListener("change",function(){
+    state[id==="fYear"?"year":id==="fDest"?"dest":"prod"]=this.value; render();
+  });
+});
+$("fCus").addEventListener("input",function(){ state.cus=this.value.trim(); render(); });
+$("filterState").addEventListener("click",function(ev){
+  var c=ev.target.closest(".chip"); if(!c||!c.hasAttribute("data-i")) return;
+  chipRemove(parseInt(c.getAttribute("data-i"),10)); render();
+});
+$("resetBtn").addEventListener("click",function(){
+  state={year:"",dest:"",prod:"",cus:""};
+  $("fYear").value=""; $("fDest").value=""; $("fProd").value=""; $("fCus").value="";
+  tableQuery=""; $("tSearch").value="";
+  sortKey="d1"; sortDir=1;
+  render();
+});
+
+/* ---------- theme / print ---------- */
+function setTheme(t){
+  document.documentElement.setAttribute("data-theme",t);
+  $("themeBtn").textContent = t==="dark" ? "☀️" : "🌙";
+  try{ localStorage.setItem("dash.theme",t); }catch(e){}
+}
+$("themeBtn").addEventListener("click",function(){
+  setTheme(document.documentElement.getAttribute("data-theme")==="dark"?"light":"dark");
+});
+$("printBtn").addEventListener("click",function(){ window.print(); });
+
+/* ---------- boot ---------- */
+var st=null; try{ st=localStorage.getItem("dash.theme"); }catch(e){}
+setTheme(st || ((window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light"));
+fillSelects();
+drawNotes();
+render();
+})();
+</script>
+</body>
+</html>
