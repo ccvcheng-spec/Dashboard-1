@@ -90,6 +90,24 @@ def dest_margin(k):
     return (rv-c)/rv
 def year_rev(y): return rev_year.get(y, 0)
 
+# Extreme claims must be derived from the metric being claimed, not from a list
+# sorted by a different metric (revenue order != margin order).
+low_margin_dest  = min(rev_dest, key=dest_margin)
+high_margin_dest = max(rev_dest, key=dest_margin)
+low_margin_prod  = min(rev_prod, key=prod_margin)
+high_margin_prod = max(rev_prod, key=prod_margin)
+low_rev_dest     = dest_desc[-1][0]
+low_rev_prod     = prod_desc[-1][0]
+
+# fail loudly if a claimed extreme is not actually the extreme
+assert dest_margin(low_margin_dest) == min(dest_margin(k) for k in rev_dest), "worst destination margin"
+assert dest_margin(high_margin_dest) == max(dest_margin(k) for k in rev_dest), "best destination margin"
+assert prod_margin(low_margin_prod) == min(prod_margin(k) for k in rev_prod), "worst product margin"
+assert prod_margin(high_margin_prod) == max(prod_margin(k) for k in rev_prod), "best product margin"
+assert sh_dest[low_rev_dest] == min(sh_dest.values()), "lowest-revenue destination"
+assert sh_prod[low_rev_prod] == min(sh_prod.values()), "lowest-revenue product"
+assert low_margin_dest != low_rev_dest or dest_margin(low_margin_dest) == min(dest_margin(k) for k in rev_dest)
+
 yoy = []
 for a, b in zip(years, years[1:]):
     if year_rev(a) > 0:
@@ -141,13 +159,14 @@ insights = [
         f"目的地高度集中：{dest_desc[0][0]} 佔 <b>{P(sh_dest[dest_desc[0][0]])}</b>，"
         f"前兩大（{dest_desc[0][0]}、{dest_desc[1][0]}）合計 <b>{P(sh_dest[dest_desc[0][0]]+sh_dest[dest_desc[1][0]])}</b>。",
         f"產品高度集中：{prod_desc[0][0]} 與 {prod_desc[1][0]} 合計佔 <b>{P(sh_prod[prod_desc[0][0]]+sh_prod[prod_desc[1][0]])}</b>。",
-        f"目的地中以 <b>{dest_desc[-1][0]}</b> 毛利率最低，為 <b>{P(dest_margin(dest_desc[-1][0]))}</b>，"
-        f"低於整體 {P(MARGIN)} 約 {format((MARGIN-dest_margin(dest_desc[-1][0]))*100,'.1f')} 個百分點。",
+        f"目的地中以 <b>{low_margin_dest}</b> 毛利率最低，為 <b>{P(dest_margin(low_margin_dest))}</b>，"
+        f"低於整體 {P(MARGIN)} 約 {format((MARGIN-dest_margin(low_margin_dest))*100,'.1f')} 個百分點"
+        f"（該目的地銷售額 {M(rev_dest[low_margin_dest])}，佔 {P(sh_dest[low_margin_dest])}）。",
      ]},
     {"tag": "ins", "label": "洞察", "title": "趨勢與結構",
      "items": [
-        f"各產品毛利率介於 <b>{P(min(prod_margin(k) for k in rev_prod))}</b>（{min(rev_prod, key=prod_margin)}）"
-        f"與 <b>{P(max(prod_margin(k) for k in rev_prod))}</b>（{max(rev_prod, key=prod_margin)}）之間。",
+        f"各產品毛利率介於 <b>{P(prod_margin(low_margin_prod))}</b>（{low_margin_prod}）"
+        f"與 <b>{P(prod_margin(high_margin_prod))}</b>（{high_margin_prod}）之間。",
         f"銷售額最高月份為 <b>{mrev_desc[0][0]}</b>（{M(mrev_desc[0][1])}）；"
         f"最低月份為 <b>{mrev_desc[-1][0]}</b>（{M(mrev_desc[-1][1])}），相差 <b>{format(mrev_desc[0][1]/mrev_desc[-1][1],'.1f')}</b> 倍。",
         f"單筆數量介於 <b>{int(min(r['qty'] for r in recs))}–{int(max(r['qty'] for r in recs))}</b>；"
@@ -160,7 +179,7 @@ insights = [
     {"tag": "act", "label": "建議行動", "title": "依來源數據可支持之後續動作",
      "items": [
         f"優先檢視 <b>{len(zero)}</b> 張零毛利發票（合計 {M(sum(r['sa1'] for r in zero))}）之定價與成本口徑，確認是否為報價或成本登錄異常。",
-        f"針對毛利率最低之目的地 <b>{dest_desc[-1][0]}</b>（{P(dest_margin(dest_desc[-1][0]))}）檢視定價與成本結構。",
+        f"針對毛利率最低之目的地 <b>{low_margin_dest}</b>（{P(dest_margin(low_margin_dest))}，整體 {P(MARGIN)}）檢視定價與成本結構。",
         f"就 <b>{dest_desc[0][0]}</b> 佔 {P(sh_dest[dest_desc[0][0]])} 之市場集中度，評估分散布局以降低單一市場風險。",
         f"檢視銷售額佔比最低產品 <b>{prod_desc[-1][0]}</b>（{P(sh_prod[prod_desc[-1][0]])}，毛利率 {P(prod_margin(prod_desc[-1][0]))}）之產品策略。",
         f"延續 {years[-1]} 年較 {years[-2]} 年 <b>{SIGN(yoy[-1][2])}</b> 之銷售額變化，逐月追蹤以確認趨勢是否延續。",
